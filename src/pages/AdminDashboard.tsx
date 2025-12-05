@@ -1,0 +1,349 @@
+import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Badge } from '@/components/ui/badge';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { LogOut, Shield, Users, Activity, FileText, TrendingUp } from 'lucide-react';
+import { getCurrentUser, logout, hasRole } from '@/lib/auth';
+import { getPatients } from '@/lib/api';
+import { Patient } from '@/lib/types';
+
+export default function AdminDashboard() {
+  const navigate = useNavigate();
+  const [patients, setPatients] = useState<Patient[]>([]);
+  
+  const user = getCurrentUser();
+
+  useEffect(() => {
+    if (!hasRole('admin')) {
+      navigate('/');
+      return;
+    }
+    loadPatients();
+  }, [navigate]);
+
+  const loadPatients = () => {
+    setPatients(getPatients());
+  };
+
+  const handleLogout = () => {
+    logout();
+    navigate('/');
+  };
+
+  const getStatusBadge = (status: string) => {
+    switch (status) {
+      case 'registered':
+        return <Badge variant="secondary">Registered</Badge>;
+      case 'in_consultation':
+        return <Badge variant="default">In Consultation</Badge>;
+      case 'completed':
+        return <Badge variant="outline" className="border-green-500 text-green-700">Completed</Badge>;
+      default:
+        return <Badge variant="secondary">{status}</Badge>;
+    }
+  };
+
+  const getStats = () => {
+    const total = patients.length;
+    const registered = patients.filter(p => p.status === 'registered').length;
+    const inConsultation = patients.filter(p => p.status === 'in_consultation').length;
+    const completed = patients.filter(p => p.status === 'completed').length;
+    const withAISummary = patients.filter(p => p.aiSummary).length;
+    const withDoctorReport = patients.filter(p => p.doctorReport).length;
+
+    return { total, registered, inConsultation, completed, withAISummary, withDoctorReport };
+  };
+
+  const stats = getStats();
+
+  if (!user) return null;
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      {/* Header */}
+      <header className="bg-white border-b border-gray-200">
+        <div className="container mx-auto px-4 py-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center space-x-3">
+              <Shield className="h-8 w-8 text-orange-600" />
+              <div>
+                <h1 className="text-2xl font-bold text-gray-900">Admin Dashboard</h1>
+                <p className="text-sm text-gray-600">Welcome back, {user.name}</p>
+              </div>
+            </div>
+            <Button onClick={handleLogout} variant="outline" size="sm">
+              <LogOut className="h-4 w-4 mr-2" />
+              Logout
+            </Button>
+          </div>
+        </div>
+      </header>
+
+      <main className="container mx-auto px-4 py-8">
+        <div className="mb-8">
+          <h2 className="text-3xl font-bold text-gray-900 mb-2">System Overview</h2>
+          <p className="text-gray-600">Monitor and manage the CuraVox healthcare system.</p>
+        </div>
+
+        {/* Stats Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Total Patients</CardTitle>
+              <Users className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{stats.total}</div>
+              <p className="text-xs text-muted-foreground">All time registrations</p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Active Consultations</CardTitle>
+              <Activity className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{stats.inConsultation}</div>
+              <p className="text-xs text-muted-foreground">Currently in progress</p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">AI Summaries</CardTitle>
+              <FileText className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{stats.withAISummary}</div>
+              <p className="text-xs text-muted-foreground">Generated by AI</p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Completed</CardTitle>
+              <TrendingUp className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{stats.completed}</div>
+              <p className="text-xs text-muted-foreground">Full consultations</p>
+            </CardContent>
+          </Card>
+        </div>
+
+        <Tabs defaultValue="patients" className="space-y-6">
+          <TabsList>
+            <TabsTrigger value="patients">Patient Management</TabsTrigger>
+            <TabsTrigger value="users">User Management</TabsTrigger>
+            <TabsTrigger value="system">System Settings</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="patients">
+            <Card>
+              <CardHeader>
+                <CardTitle>Patient Records</CardTitle>
+                <CardDescription>
+                  View and manage all patient consultations in the system.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Patient ID</TableHead>
+                      <TableHead>Name</TableHead>
+                      <TableHead>Age</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>AI Summary</TableHead>
+                      <TableHead>Doctor Report</TableHead>
+                      <TableHead>Registered</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {patients.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={7} className="text-center text-gray-500 py-8">
+                          No patients in the system yet.
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      patients.map((patient) => (
+                        <TableRow key={patient.id}>
+                          <TableCell className="font-mono text-sm">{patient.id}</TableCell>
+                          <TableCell className="font-medium">{patient.name}</TableCell>
+                          <TableCell>{patient.age}</TableCell>
+                          <TableCell>{getStatusBadge(patient.status)}</TableCell>
+                          <TableCell>
+                            {patient.aiSummary ? (
+                              <Badge variant="outline" className="border-green-500 text-green-700">
+                                ✓ Complete
+                              </Badge>
+                            ) : (
+                              <Badge variant="secondary">Pending</Badge>
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            {patient.doctorReport ? (
+                              <Badge variant="outline" className="border-blue-500 text-blue-700">
+                                ✓ Complete
+                              </Badge>
+                            ) : (
+                              <Badge variant="secondary">Pending</Badge>
+                            )}
+                          </TableCell>
+                          <TableCell>{new Date(patient.createdAt).toLocaleDateString()}</TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="users">
+            <Card>
+              <CardHeader>
+                <CardTitle>System Users</CardTitle>
+                <CardDescription>
+                  Manage doctors, receptionists, and admin accounts.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <Card>
+                      <CardHeader>
+                        <CardTitle className="text-lg">Receptionists</CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <div className="space-y-2">
+                          <div className="flex justify-between items-center">
+                            <span>Sarah Johnson</span>
+                            <Badge variant="outline">Active</Badge>
+                          </div>
+                          <p className="text-sm text-gray-600">receptionist@curavox.com</p>
+                        </div>
+                      </CardContent>
+                    </Card>
+
+                    <Card>
+                      <CardHeader>
+                        <CardTitle className="text-lg">Doctors</CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <div className="space-y-2">
+                          <div className="flex justify-between items-center">
+                            <span>Dr. Michael Chen</span>
+                            <Badge variant="outline">Active</Badge>
+                          </div>
+                          <p className="text-sm text-gray-600">doctor@curavox.com</p>
+                        </div>
+                      </CardContent>
+                    </Card>
+
+                    <Card>
+                      <CardHeader>
+                        <CardTitle className="text-lg">Admins</CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <div className="space-y-2">
+                          <div className="flex justify-between items-center">
+                            <span>Admin User</span>
+                            <Badge variant="outline">Active</Badge>
+                          </div>
+                          <p className="text-sm text-gray-600">admin@curavox.com</p>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </div>
+
+                  <div className="bg-blue-50 p-4 rounded-lg">
+                    <h4 className="font-medium text-blue-900 mb-2">Demo Mode</h4>
+                    <p className="text-sm text-blue-800">
+                      This is a demo version with pre-configured users. In production, you would have full user management capabilities including adding, removing, and modifying user accounts.
+                    </p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="system">
+            <Card>
+              <CardHeader>
+                <CardTitle>System Configuration</CardTitle>
+                <CardDescription>
+                  Configure system settings and integrations.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-6">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <Card>
+                      <CardHeader>
+                        <CardTitle className="text-lg">AI Integration</CardTitle>
+                      </CardHeader>
+                      <CardContent className="space-y-2">
+                        <div className="flex justify-between">
+                          <span>OpenAI GPT-4</span>
+                          <Badge variant="secondary">Demo Mode</Badge>
+                        </div>
+                        <div className="flex justify-between">
+                          <span>Speech Recognition</span>
+                          <Badge variant="outline" className="border-green-500 text-green-700">Active</Badge>
+                        </div>
+                        <div className="flex justify-between">
+                          <span>Text-to-Speech</span>
+                          <Badge variant="outline" className="border-green-500 text-green-700">Active</Badge>
+                        </div>
+                      </CardContent>
+                    </Card>
+
+                    <Card>
+                      <CardHeader>
+                        <CardTitle className="text-lg">Database</CardTitle>
+                      </CardHeader>
+                      <CardContent className="space-y-2">
+                        <div className="flex justify-between">
+                          <span>Storage Type</span>
+                          <Badge variant="secondary">localStorage</Badge>
+                        </div>
+                        <div className="flex justify-between">
+                          <span>Data Backup</span>
+                          <Badge variant="secondary">Manual</Badge>
+                        </div>
+                        <div className="flex justify-between">
+                          <span>Encryption</span>
+                          <Badge variant="secondary">Demo Mode</Badge>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </div>
+
+                  <div className="bg-yellow-50 p-4 rounded-lg">
+                    <h4 className="font-medium text-yellow-900 mb-2">Production Deployment</h4>
+                    <p className="text-sm text-yellow-800 mb-3">
+                      For production deployment, the following integrations should be configured:
+                    </p>
+                    <ul className="text-sm text-yellow-800 space-y-1">
+                      <li>• OpenAI API for real AI-powered conversations</li>
+                      <li>• Supabase or Firebase for secure database storage</li>
+                      <li>• Authentication system with proper security</li>
+                      <li>• HIPAA-compliant data encryption and storage</li>
+                      <li>• Backup and disaster recovery systems</li>
+                    </ul>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
+      </main>
+    </div>
+  );
+}
